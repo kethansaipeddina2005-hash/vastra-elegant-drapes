@@ -12,8 +12,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { effectiveCouponPercent } from "@/lib/couponScope";
 import { useDeliveryRates } from "@/hooks/useDeliveryRates";
 import { deliveryCharge } from "@/lib/delivery";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import SEO from "@/components/SEO";
+import { useAutoApplyCoupon } from "@/hooks/useAutoApplyCoupon";
+import { meetsCouponThresholds } from "@/lib/couponEligibility";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +43,10 @@ const Cart = () => {
   const { addToWishlist, isInWishlist } = useWishlist();
   const { formatPrice, getDisplayPrice, currencySymbol } = usePricing();
   const { data: deliveryRates } = useDeliveryRates();
+  const displayTotal = cart.reduce(
+    (total, item) => total + getDisplayPrice(item.price, item.foreignPrice) * item.quantity,
+    0,
+  );
 
   const [promoCode, setPromoCode] = useState(savedPromoCode);
   const [discountPercent, setDiscountPercent] = useState(savedDiscountPercent);
@@ -48,16 +54,6 @@ const Cart = () => {
   const [loading, setLoading] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<(Product & { selectedSize?: string | null }) | null>(null);
-  const [offers, setOffers] = useState<
-    Array<{ code: string; discount_percent: number; min_amount: number; expiry_date: string }>
-  >([]);
-
-  useEffect(() => {
-    supabase.rpc("get_public_coupons").then(({ data }) => {
-      if (data) setOffers(data as any);
-    });
-  }, []);
-
   const handleDeleteClick = (item: Product) => {
     setItemToDelete(item);
     setDeleteDialogOpen(true);
@@ -82,13 +78,12 @@ const Cart = () => {
     }
   };
 
-  const handleApplyCode = async (codeArg?: string) => {
+  const handleApplyCode = async (codeArg?: string): Promise<boolean> => {
     const codeInput = (codeArg ?? promoCode).trim();
     if (!codeInput) {
       setMessage("Please enter a coupon code");
-      return;
+      return false;
     }
-    if (codeArg) setPromoCode(codeArg);
 
     setLoading(true);
 
@@ -104,13 +99,13 @@ const Cart = () => {
     if (error || !data) {
       setMessage("Invalid coupon code ❌");
       setDiscountPercent(0);
-      return;
+      return false;
     }
 
     if (new Date(data.expiry_date) < new Date()) {
       setMessage("Coupon expired ❌");
       setDiscountPercent(0);
-      return;
+      return false;
     }
 
     // Check minimum order amount
@@ -118,7 +113,14 @@ const Cart = () => {
     if (minAmount > 0 && cartTotal < minAmount) {
       setMessage(`Minimum order ₹${minAmount.toLocaleString()} required ❌`);
       setDiscountPercent(0);
-      return;
+      return false;
+    }
+
+    const minQuantity = Number(data.min_quantity) || 0;
+    if (cartCount < minQuantity) {
+      setMessage(`Add at least ${minQuantity} items to use this coupon ❌`);
+      setDiscountPercent(0);
+      return false;
     }
 
     // Check per-user usage limit
@@ -128,7 +130,7 @@ const Cart = () => {
       if (!userData?.user) {
         setMessage("Please sign in to use this coupon ❌");
         setDiscountPercent(0);
-        return;
+        return false;
       }
       const { count } = await supabase
         .from("orders")
@@ -142,7 +144,7 @@ const Cart = () => {
             : `You've already used this coupon ${limit} time(s) ❌`
         );
         setDiscountPercent(0);
-        return;
+        return false;
       }
     }
 
@@ -150,8 +152,9 @@ const Cart = () => {
     if (pct === null) {
       setMessage("This coupon doesn't apply to items in your cart ❌");
       setDiscountPercent(0);
-      return;
+      return false;
     }
+    setPromoCode(codeInput.toUpperCase());
     setDiscountPercent(pct);
     saveDiscountPercent(pct);
     savePromoCode(codeInput.toUpperCase());
@@ -160,7 +163,15 @@ const Cart = () => {
         ? `Success! ${data.discount_percent}% off eligible items applied ✅`
         : `Success! ${data.discount_percent}% off applied ✅`
     );
+    return true;
   };
+
+  const offers = useAutoApplyCoupon({
+    cartAmount: displayTotal,
+    cartQuantity: cartCount,
+    promoCode,
+    applyCoupon: handleApplyCode,
+  });
 
   if (cartCount === 0) {
     return (
@@ -181,10 +192,6 @@ const Cart = () => {
     );
   }
 
-  // Calculate display totals based on pricing region
-  const displayTotal = cart.reduce((total, item) => {
-    return total + getDisplayPrice(item.price, item.foreignPrice) * item.quantity;
-  }, 0);
   // Domestic estimate; the exact charge is confirmed at checkout from the delivery country.
   const shipping = deliveryCharge(deliveryRates || [], "IN", displayTotal);
   const freeAbove = (deliveryRates || []).find((r) => r.country_code === "IN")?.free_above ?? 2000;
@@ -289,7 +296,8 @@ const Cart = () => {
                     <p className="text-sm font-medium text-foreground">Available Offers</p>
                     <div className="space-y-2">
                       {offers.map((offer) => {
-                        const eligible = displayTotal >= (Number(offer.min_amount) || 0);
+                        const eligible = meetsCouponThresholds(offer, displayTotal, cartCount);
+                        const applied = promoCode.trim().toUpperCase() === offer.code.toUpperCase();
                         return (
                           <div
                             key={offer.code}
@@ -302,15 +310,18 @@ const Cart = () => {
                                 {Number(offer.min_amount) > 0
                                   ? ` on orders above ${currencySymbol}${Number(offer.min_amount).toLocaleString()}`
                                   : " on your order"}
+                                {Number(offer.min_quantity) > 0
+                                  ? ` · minimum ${offer.min_quantity} item${offer.min_quantity === 1 ? "" : "s"}`
+                                  : ""}
                               </p>
                             </div>
                             <Button
                               size="sm"
                               variant={eligible ? "default" : "outline"}
-                              disabled={!eligible || loading}
+                              disabled={!eligible || loading || applied}
                               onClick={() => handleApplyCode(offer.code)}
                             >
-                              {eligible ? "Apply" : "Add more"}
+                              {applied ? "Applied" : eligible ? "Apply" : "Add more"}
                             </Button>
                           </div>
                         );

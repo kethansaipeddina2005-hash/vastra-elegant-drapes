@@ -190,6 +190,13 @@
       "when": 1794322956913,
       "tag": "0026_secure_public_reviews_and_partner_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796865073858,
+      "tag": "0027_coupon_quantity_auto_apply",
+      "breakpoints": true
     }
   ]
 }

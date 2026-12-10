@@ -408,6 +408,7 @@ export type Database = {
       coupons: {
         Row: {
           approval_status: string
+          auto_apply: boolean
           code: string
           collaborator_email: string | null
           collaborator_name: string | null
@@ -419,6 +420,7 @@ export type Database = {
           is_active: boolean | null
           is_public: boolean
           min_amount: number | null
+          min_quantity: number
           partner_id: string | null
           updated_at: string | null
           usage_limit_per_user: number | null
@@ -426,6 +428,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approval_status?: string
+          auto_apply?: boolean
           code: string
           collaborator_email?: string | null
           collaborator_name?: string | null
@@ -437,12 +440,14 @@ export type Database = {
           is_active?: boolean | null
           is_public?: boolean
           min_amount?: number | null
+          min_quantity?: number
           partner_id?: string | null
           updated_at?: string | null
           usage_limit_per_user?: number | null
         }
         Update: {
           approval_status?: string
+          auto_apply?: boolean
           code?: string
           collaborator_email?: string | null
           collaborator_name?: string | null
@@ -454,6 +459,7 @@ export type Database = {
           is_active?: boolean | null
           is_public?: boolean
           min_amount?: number | null
+          min_quantity?: number
           partner_id?: string | null
           updated_at?: string | null
           usage_limit_per_user?: number | null
@@ -1347,6 +1353,18 @@ export type Database = {
           location: string
           logo_path: string
           logo_url: string
+        }[]
+      }
+      get_public_coupon_offers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          auto_apply: boolean
+          code: string
+          discount_percent: number
+          expiry_date: string
+          min_amount: number
+          min_quantity: number
+          usage_limit_per_user: number
         }[]
       }
       get_public_coupons: {

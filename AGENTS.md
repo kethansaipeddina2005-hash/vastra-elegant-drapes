@@ -14,3 +14,4 @@
 - Deduct online inventory only on verified payment completion and COD inventory at placement; locked, idempotent database triggers update total/size stock and restore only actually deducted stock, preserving partner approval.
 - Retrieve customer receipts and partner payment summaries through ownership-checked functions rather than widening access to private order records.
 - Product payment methods are admin-controlled database fields; checkout intersects live product permissions and database triggers reject incompatible order methods to prevent client-side bypasses.
+- Coupon minimum-quantity rules are rechecked by server-side order pricing; automatic application is limited to public opt-in coupons, and optional partner scope limits discounts to that partner's products.
