@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loading } from '@/components/ui/loading';
 import { Plus, Edit, Trash2, Tag, Calendar, Percent, Users } from 'lucide-react';
 import { toast } from 'sonner';
@@ -26,6 +27,8 @@ interface Coupon {
   created_at: string;
   usage_limit_per_user: number | null;
   is_public?: boolean;
+  min_quantity?: number | null;
+  auto_apply?: boolean;
   partner_id?: string | null;
   approval_status?: string;
   collaborator_name?: string | null;
@@ -33,10 +36,17 @@ interface Coupon {
   commission_percent?: number | null;
 }
 
+interface PartnerOption {
+  id: string;
+  brand_name: string;
+  status: string;
+}
+
 const AdminCoupons = () => {
   const navigate = useNavigate();
   const { isAdmin, loading: adminLoading } = useAdmin();
   const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [partners, setPartners] = useState<PartnerOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
@@ -60,6 +70,9 @@ const AdminCoupons = () => {
     expiry_date: '',
     is_active: true,
     is_public: false,
+    min_quantity: '0',
+    auto_apply: false,
+    partner_id: '',
     usage_limit_per_user: '' as string, // '' = unlimited
     collaborator_name: '',
     collaborator_email: '',
@@ -76,6 +89,7 @@ const AdminCoupons = () => {
   useEffect(() => {
     if (isAdmin) {
       fetchCoupons();
+      fetchPartners();
     }
   }, [isAdmin]);
 
@@ -96,6 +110,20 @@ const AdminCoupons = () => {
     }
   };
 
+  const fetchPartners = async () => {
+    const { data, error } = await supabase
+      .from('partner_applications')
+      .select('id, brand_name, status')
+      .order('brand_name');
+
+    if (error) {
+      console.error('Error fetching partners for coupons:', error);
+      toast.error('Failed to load partner options');
+      return;
+    }
+    setPartners((data || []) as PartnerOption[]);
+  };
+
   const reviewPartnerCoupon = async (coupon: Coupon, status: 'approved' | 'rejected') => {
     const { error } = await supabase.from('coupons').update({ approval_status: status, is_active: status === 'approved' }).eq('id', coupon.id);
     if (error) return toast.error(error.message);
@@ -112,6 +140,10 @@ const AdminCoupons = () => {
         expiry_date: new Date(formData.expiry_date).toISOString(),
         is_active: formData.is_active,
         is_public: formData.is_public,
+        min_quantity: Math.max(0, Number.parseInt(formData.min_quantity, 10) || 0),
+        auto_apply: formData.is_public && formData.auto_apply,
+        partner_id: formData.partner_id || null,
+        approval_status: editingCoupon?.approval_status ?? 'approved',
         usage_limit_per_user:
           formData.usage_limit_per_user === '' || formData.usage_limit_per_user === '0'
             ? null
@@ -190,14 +222,15 @@ const AdminCoupons = () => {
   };
 
   const handleTogglePublic = async (coupon: Coupon) => {
+    const makePublic = !coupon.is_public;
     try {
       const { error } = await supabase
         .from('coupons')
-        .update({ is_public: !coupon.is_public })
+        .update({ is_public: makePublic, auto_apply: makePublic && !!coupon.auto_apply })
         .eq('id', coupon.id);
 
       if (error) throw error;
-      toast.success(!coupon.is_public ? 'Coupon is now shown publicly' : 'Coupon is now private');
+      toast.success(makePublic ? 'Coupon is now shown publicly' : 'Coupon is now private');
       fetchCoupons();
     } catch (error) {
       console.error('Error toggling coupon visibility:', error);
@@ -214,6 +247,9 @@ const AdminCoupons = () => {
       expiry_date: format(new Date(coupon.expiry_date), 'yyyy-MM-dd'),
       is_active: coupon.is_active,
       is_public: coupon.is_public ?? false,
+      min_quantity: String(coupon.min_quantity ?? 0),
+      auto_apply: coupon.auto_apply ?? false,
+      partner_id: coupon.partner_id || '',
       usage_limit_per_user: coupon.usage_limit_per_user ? String(coupon.usage_limit_per_user) : '',
       collaborator_name: coupon.collaborator_name || '',
       collaborator_email: coupon.collaborator_email || '',
@@ -231,6 +267,9 @@ const AdminCoupons = () => {
       expiry_date: '',
       is_active: true,
       is_public: false,
+      min_quantity: '0',
+      auto_apply: false,
+      partner_id: '',
       usage_limit_per_user: '',
       collaborator_name: '',
       collaborator_email: '',
@@ -365,6 +404,46 @@ const AdminCoupons = () => {
                   <p className="text-xs text-muted-foreground mt-1">Leave 0 for no minimum order requirement</p>
                 </div>
                 <div>
+                  <Label htmlFor="minQuantity">Minimum Cart Quantity</Label>
+                  <Input
+                    id="minQuantity"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.min_quantity}
+                    onChange={(e) => setFormData({ ...formData, min_quantity: e.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Counts all items in the cart. Use 0 for no quantity minimum.
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="partnerScope">Eligible Partner</Label>
+                  <Select
+                    value={formData.partner_id || 'all'}
+                    onValueChange={(value) => setFormData({ ...formData, partner_id: value === 'all' ? '' : value })}
+                  >
+                    <SelectTrigger id="partnerScope">
+                      <SelectValue placeholder="All products" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All products</SelectItem>
+                      {partners.map((partner) => (
+                        <SelectItem
+                          key={partner.id}
+                          value={partner.id}
+                          disabled={partner.status !== 'approved' && partner.id !== formData.partner_id}
+                        >
+                          {partner.brand_name}{partner.status !== 'approved' ? ` (${partner.status})` : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    A partner-specific coupon discounts only that partner’s products.
+                  </p>
+                </div>
+                <div>
                   <Label htmlFor="expiry">Expiry Date</Label>
                   <Input
                     id="expiry"
@@ -442,7 +521,25 @@ const AdminCoupons = () => {
                   <Switch
                     id="public"
                     checked={formData.is_public}
-                    onCheckedChange={(checked) => setFormData({ ...formData, is_public: checked })}
+                    onCheckedChange={(checked) => setFormData({
+                      ...formData,
+                      is_public: checked,
+                      auto_apply: checked ? formData.auto_apply : false,
+                    })}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <Label htmlFor="autoApply">Auto-apply when eligible</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Automatically apply this public coupon when the cart meets its requirements.
+                    </p>
+                  </div>
+                  <Switch
+                    id="autoApply"
+                    checked={formData.auto_apply}
+                    disabled={!formData.is_public}
+                    onCheckedChange={(checked) => setFormData({ ...formData, auto_apply: checked })}
                   />
                 </div>
                 <div className="border-t pt-4 space-y-3">
@@ -518,6 +615,7 @@ const AdminCoupons = () => {
                     <TableHead>Discount</TableHead>
                     <TableHead>Collaborator</TableHead>
                     <TableHead>Min. Order</TableHead>
+                    <TableHead>Eligible Products</TableHead>
                     <TableHead>Per-User Limit</TableHead>
                     <TableHead>Expiry Date</TableHead>
                     <TableHead>Visibility</TableHead>
@@ -547,7 +645,15 @@ const AdminCoupons = () => {
                         )}
                       </TableCell>
                       <TableCell>
-                        {coupon.min_amount > 0 ? `₹${coupon.min_amount.toLocaleString()}` : 'No minimum'}
+                        <div>{coupon.min_amount > 0 ? `₹${coupon.min_amount.toLocaleString()}` : 'No spend minimum'}</div>
+                        {(coupon.min_quantity ?? 0) > 0 && (
+                          <div className="text-xs text-muted-foreground">{coupon.min_quantity} items minimum</div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {coupon.partner_id
+                          ? partners.find((partner) => partner.id === coupon.partner_id)?.brand_name || 'Selected partner'
+                          : 'All products'}
                       </TableCell>
                       <TableCell>
                         {coupon.usage_limit_per_user
@@ -574,6 +680,7 @@ const AdminCoupons = () => {
                           <Badge variant={coupon.is_public ? 'secondary' : 'outline'} className="text-xs">
                             {coupon.is_public ? 'Public' : 'Private'}
                           </Badge>
+                          {coupon.auto_apply && <Badge variant="outline" className="text-xs">Auto-apply</Badge>}
                         </div>
                       </TableCell>
                       <TableCell>
