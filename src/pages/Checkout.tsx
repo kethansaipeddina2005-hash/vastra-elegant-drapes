@@ -18,6 +18,7 @@ import { toast } from "@/hooks/use-toast";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { effectiveCouponPercent } from "@/lib/couponScope";
+import { useAutoApplyCoupon } from "@/hooks/useAutoApplyCoupon";
 import SEO from "@/components/SEO";
 import { trackBeginCheckout, trackAddPaymentInfo } from "@/lib/analytics";
 
@@ -61,6 +62,8 @@ const Checkout = () => {
     cartTotal,
     promoCode: savedPromoCode,
     discountPercent: savedDiscountPercent,
+    setPromoCode: savePromoCode,
+    setDiscountPercent: saveDiscountPercent,
     updateQuantity,
     removeFromCart,
   } = useCart();
@@ -203,42 +206,48 @@ const Checkout = () => {
     }));
 
   // ----------------- Coupon -----------------
-  const handleApplyCoupon = async () => {
-    if (!promoCode.trim()) {
+  const handleApplyCoupon = async (codeArg?: string): Promise<boolean> => {
+    const code = (codeArg ?? promoCode).trim().toUpperCase();
+    const clearAppliedCoupon = (message: string) => {
+      setDiscountPercent(0);
+      savePromoCode("");
+      saveDiscountPercent(0);
+      setCouponMessage(message);
+      return false;
+    };
+
+    if (!code) {
       setCouponMessage("Please enter a coupon code");
-      return;
+      return false;
     }
     setCouponLoading(true);
     const { data, error } = await supabase
       .from("coupons")
       .select("*")
-      .eq("code", promoCode.trim().toUpperCase())
+      .eq("code", code)
       .eq("is_active", true)
       .maybeSingle();
     setCouponLoading(false);
 
     if (error || !data) {
-      setCouponMessage("Invalid coupon code ❌");
-      setDiscountPercent(0);
-      return;
+      return clearAppliedCoupon("Invalid coupon code ❌");
     }
     if (new Date(data.expiry_date) < new Date()) {
-      setCouponMessage("Coupon expired ❌");
-      setDiscountPercent(0);
-      return;
+      return clearAppliedCoupon("Coupon expired ❌");
     }
     const minAmount = data.min_amount || 0;
     if (minAmount > 0 && displayTotal < minAmount) {
-      setCouponMessage(`Minimum order ₹${minAmount.toLocaleString()} required ❌`);
-      setDiscountPercent(0);
-      return;
+      return clearAppliedCoupon(`Minimum order ₹${minAmount.toLocaleString()} required ❌`);
+    }
+    const minQuantity = Number(data.min_quantity) || 0;
+    const cartQuantity = cart.reduce((quantity, item) => quantity + item.quantity, 0);
+    if (cartQuantity < minQuantity) {
+      return clearAppliedCoupon(`Add at least ${minQuantity} items to use this coupon ❌`);
     }
     const limit = (data as any).usage_limit_per_user as number | null;
     if (limit && limit > 0) {
       if (!user) {
-        setCouponMessage("Please sign in to use this coupon ❌");
-        setDiscountPercent(0);
-        return;
+        return clearAppliedCoupon("Please sign in to use this coupon ❌");
       }
       const { count } = await supabase
         .from("orders")
@@ -246,24 +255,31 @@ const Checkout = () => {
         .eq("user_id", user.id)
         .eq("coupon_code", data.code);
       if ((count ?? 0) >= limit) {
-        setCouponMessage(
+        return clearAppliedCoupon(
           limit === 1
             ? "This coupon is only valid on your first purchase ❌"
             : `You've already used this coupon ${limit} time(s) ❌`
         );
-        setDiscountPercent(0);
-        return;
       }
     }
     const pct = await effectiveCouponPercent(data as any, cart);
     if (pct === null) {
-      setCouponMessage("This coupon doesn't apply to items in your cart ❌");
-      setDiscountPercent(0);
-      return;
+      return clearAppliedCoupon("This coupon doesn't apply to items in your cart ❌");
     }
+    setPromoCode(code);
     setDiscountPercent(pct);
+    savePromoCode(code);
+    saveDiscountPercent(pct);
     setCouponMessage(`Success! ${data.discount_percent}% off${(data as any).partner_id ? " eligible items" : ""} applied ✅`);
+    return true;
   };
+
+  useAutoApplyCoupon({
+    cartAmount: displayTotal,
+    cartQuantity: cart.reduce((quantity, item) => quantity + item.quantity, 0),
+    promoCode,
+    applyCoupon: handleApplyCoupon,
+  });
 
   const loadRazorpayScript = () =>
     new Promise((resolve) => {
@@ -803,13 +819,21 @@ const Checkout = () => {
                     <Input
                       placeholder="Promo code"
                       value={promoCode}
-                      onChange={(e) => setPromoCode(e.target.value)}
+                      onChange={(e) => {
+                        const nextCode = e.target.value;
+                        setPromoCode(nextCode);
+                        if (nextCode.trim().toUpperCase() !== savedPromoCode.toUpperCase()) {
+                          setDiscountPercent(0);
+                          savePromoCode("");
+                          saveDiscountPercent(0);
+                        }
+                      }}
                     />
                     <Button
                       type="button"
                       variant="outline"
                       className="w-full"
-                      onClick={handleApplyCoupon}
+                      onClick={() => handleApplyCoupon()}
                       disabled={couponLoading}
                     >
                       {couponLoading ? "Applying..." : "Apply Code"}

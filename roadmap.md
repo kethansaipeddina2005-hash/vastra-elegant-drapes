@@ -1,4 +1,5 @@
 # Marketplace (unified Vastra Luxe fashion platform)
+- [ ] Add a site-wide Sankranti sale theme and promotional banner within the five-credit limit
 - [ ] Admin coupons: minimum cart quantity, automatic application, and optional partner-only product eligibility
 - [x] Fix only the selected review-row and partner-application storage findings; approved logos remain available through approved-only signed URLs
 - [x] Block unpaid online confirmation and defer total/size stock deduction until payment completion; rollback-isolated database lifecycle tests pass; six unshipped unpaid legacy orders released
