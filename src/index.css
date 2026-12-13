@@ -106,3 +106,77 @@ All colors MUST be HSL.
     box-shadow: var(--shadow-card);
   }
 }
+
+@keyframes sankranti-kite-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(45deg); }
+  50% { transform: translate3d(2px, -4px, 0) rotate(54deg); }
+}
+
+@keyframes sankranti-sun-glow {
+  0%, 100% { transform: rotate(0deg) scale(1); opacity: 0.9; }
+  50% { transform: rotate(18deg) scale(1.08); opacity: 1; }
+}
+
+@keyframes sankranti-image-drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.035); }
+}
+
+@keyframes sankranti-copy-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sankranti-arrow-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(3px); }
+}
+
+.sankranti-kite {
+  position: relative;
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  animation: sankranti-kite-drift 2.8s ease-in-out infinite;
+}
+
+.sankranti-kite::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 0.45rem;
+  border-left: 1px dashed currentColor;
+  content: "";
+  transform: rotate(-45deg);
+  transform-origin: top;
+}
+
+.sankranti-sun {
+  animation: sankranti-sun-glow 3.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.sankranti-sale-image {
+  animation: sankranti-image-drift 24s ease-in-out infinite alternate;
+}
+
+.sankranti-sale-copy {
+  animation: sankranti-copy-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.sankranti-sale-arrow {
+  animation: sankranti-arrow-nudge 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sankranti-kite,
+  .sankranti-sun,
+  .sankranti-sale-image,
+  .sankranti-sale-copy,
+  .sankranti-sale-arrow {
+    animation: none !important;
+  }
+}

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, ShoppingCart, User, Menu, X, Heart, LogOut, Shield, Play } from "lucide-react";
+import { Search, ShoppingCart, User, Menu, X, Heart, LogOut, Shield, Play, Sun } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -36,6 +36,20 @@ const Header = () => {
 
   return (
     <header className="bg-background border-b border-border sticky top-0 z-50 backdrop-blur-sm bg-background/95">
+      <div className="relative z-10 flex min-h-9 items-center justify-center gap-2 overflow-hidden bg-foreground px-3 py-1.5 text-background">
+        <Sun className="sankranti-sun h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] sm:text-xs">
+          Sankranti Sale Is On
+        </span>
+        <Link
+          to="/collections"
+          className="whitespace-nowrap rounded-sm px-1 text-[11px] font-semibold underline decoration-accent underline-offset-4 transition-colors hover:text-accent sm:text-xs"
+        >
+          <span className="sm:hidden">Shop</span>
+          <span className="hidden sm:inline">Shop Collection</span>
+        </Link>
+        <span className="sankranti-kite hidden text-accent sm:inline-block" aria-hidden="true" />
+      </div>
       <div className="container mx-auto px-4 md:px-6 py-3 md:py-4">
         <div className="flex items-center justify-between gap-2">
           <Link to="/" className="flex items-center gap-2 md:gap-3 flex-shrink-0">

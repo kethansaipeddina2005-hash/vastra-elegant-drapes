@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import Layout from "@/components/Layout";
 import Hero from "@/components/Hero";
+import SankrantiSaleBanner from "@/components/SankrantiSaleBanner";
 import ScarcityRibbon from "@/components/ScarcityRibbon";
 import FeaturedSarees from "@/components/FeaturedSarees";
 import CategorySection from "@/components/CategorySection";
@@ -42,6 +43,7 @@ const Index = () => {
         structuredData={structuredData}
       />
       <Hero />
+      <SankrantiSaleBanner />
       <ScarcityRibbon />
       <TrustStrip />
       <section className="container mx-auto px-4 pt-8 md:pt-12">
