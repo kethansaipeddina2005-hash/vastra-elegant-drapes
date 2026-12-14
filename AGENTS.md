@@ -15,3 +15,4 @@
 - Retrieve customer receipts and partner payment summaries through ownership-checked functions rather than widening access to private order records.
 - Product payment methods are admin-controlled database fields; checkout intersects live product permissions and database triggers reject incompatible order methods to prevent client-side bypasses.
 - Coupon minimum-quantity rules are rechecked by server-side order pricing; automatic application is limited to public opt-in coupons, and optional partner scope limits discounts to that partner's products.
+- Keep seasonal sale messaging in the shared storefront header and homepage banner so campaigns appear consistently without changing checkout or admin layouts.
