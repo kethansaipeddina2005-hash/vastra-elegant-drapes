@@ -171,7 +171,39 @@ All colors MUST be HSL.
   animation: sankranti-arrow-nudge 1.8s ease-in-out infinite;
 }
 
+@keyframes sankranti-pour-tilt {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+
+@keyframes sankranti-milk-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -28; }
+}
+
+@keyframes sankranti-steam-rise {
+  0%, 100% { transform: translateY(2px); opacity: .35; }
+  50% { transform: translateY(-4px); opacity: .85; }
+}
+
+.sankranti-pour-vessel {
+  transform-origin: 77px 37px;
+  animation: sankranti-pour-tilt 5s ease-in-out infinite;
+}
+
+.sankranti-milk-stream {
+  stroke-dasharray: 22 6;
+  animation: sankranti-milk-flow 1.8s linear infinite;
+}
+
+.sankranti-pot-steam {
+  animation: sankranti-steam-rise 4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sankranti-pour-vessel,
+  .sankranti-milk-stream,
+  .sankranti-pot-steam,
   .sankranti-kite,
   .sankranti-sun,
   .sankranti-sale-image,

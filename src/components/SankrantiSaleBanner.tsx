@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import PublicCouponShowcase from "@/components/PublicCouponShowcase";
+import SankrantiPotOrnament from "@/components/SankrantiPotOrnament";
 
 const SankrantiSaleBanner = () => (
   <section
@@ -16,7 +17,13 @@ const SankrantiSaleBanner = () => (
         className="sankranti-sale-image absolute inset-0 -z-10 h-full w-full object-cover object-[62%_52%] md:object-center"
       />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-background via-background/90 to-background/20 md:via-background/80" />
-      <div className="sankranti-sale-copy relative max-w-[34rem] space-y-3 px-5 py-8 md:px-12 md:py-12">
+      <div className="pointer-events-none absolute left-3 top-2 w-12 opacity-70 md:left-5 md:w-16" aria-hidden="true">
+        <SankrantiPotOrnament className="h-auto w-full" />
+      </div>
+      <div className="pointer-events-none absolute right-2 top-2 w-20 opacity-90 md:right-8 md:top-5 md:w-40" aria-hidden="true">
+        <SankrantiPotOrnament className="h-auto w-full" />
+      </div>
+      <div className="sankranti-sale-copy relative max-w-[34rem] space-y-3 px-5 pb-8 pt-24 md:px-12 md:pb-12 md:pt-28">
         <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
           <span className="sankranti-kite" aria-hidden="true" />
           The festive edit

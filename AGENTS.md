@@ -1,4 +1,5 @@
 # Architecture rules
+- Keep Sankranti corner ornaments decorative and pointer-transparent, using token-colored SVG and reduced-motion-aware CSS so sale links and coupons remain usable.
 - Mount homepage coupon offers inside the Sankranti sale banner and other storefront offers below the shared header, excluding management paths; use only the narrow public-offers RPC to protect private codes.
 - Isolate deferred customer chat inside its own error boundary with explicit reload recovery so a missing deployment chunk cannot blank the storefront or trigger automatic reload loops.
 - Razorpay orders charge immutable server-derived order totals, persist gateway linkage before checkout, and confirm only matching captured INR payments; shared payment policy governs callbacks, webhooks and notification eligibility.
