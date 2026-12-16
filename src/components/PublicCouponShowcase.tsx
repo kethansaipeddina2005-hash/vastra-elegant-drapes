@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePublicCouponOffers } from "@/hooks/usePublicCouponOffers";
@@ -33,27 +33,39 @@ const PublicCouponShowcase = () => {
   if (offers.length === 0) return null;
 
   return (
-    <section aria-label="Public coupon codes" className="border-b border-border bg-muted/40">
-      <div className="container mx-auto flex min-h-10 items-center gap-3 px-4">
-        <h2 className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary sm:text-xs">
-          Public offers
-        </h2>
-        <div className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto py-1.5">
+    <section aria-label="Public coupon codes" className="border-b border-primary/20 bg-gradient-to-r from-secondary/60 via-background to-secondary/40">
+      <div className="container mx-auto flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:gap-6">
+        <div className="flex shrink-0 items-center gap-2 lg:max-w-48">
+          <Sparkles className="h-4 w-4 text-foreground/70" aria-hidden="true" />
+          <div className="flex items-baseline gap-2 lg:block">
+            <h2 className="font-playfair text-base text-foreground lg:text-lg">Exclusive Offers</h2>
+            <p className="text-[10px] tracking-wide text-muted-foreground sm:text-xs">A little extra, just for you</p>
+          </div>
+        </div>
+        <div role="list" aria-label="Available public offers" className="flex min-w-0 w-full flex-1 snap-x snap-proximity items-stretch gap-3 overflow-x-auto pb-1">
           {offers.map((offer) => {
             const terms = [
-              `Min ₹${Number(offer.min_amount || 0).toLocaleString("en-IN")}`,
+              Number(offer.min_amount) > 0 ? `On ₹${Number(offer.min_amount).toLocaleString("en-IN")}+` : null,
               Number(offer.min_quantity) > 0 ? `${offer.min_quantity}+ items` : null,
               offer.auto_apply ? "Auto-applies when eligible" : null,
             ].filter(Boolean);
 
             return (
-              <div key={offer.code} className="flex shrink-0 items-center gap-2 border-r border-border pr-3 last:border-r-0">
+              <div key={offer.code} role="listitem" className="flex max-w-full shrink-0 snap-start items-center gap-4 rounded-lg border border-primary/25 bg-background/80 py-2 pl-3 pr-2 shadow-sm sm:gap-6 sm:pl-4">
+                <div className="min-w-0">
+                  <p className="font-playfair text-lg leading-tight text-foreground">
+                    {offer.discount_percent}% off
+                  </p>
+                  <p className="mt-1 max-w-48 text-[10px] leading-relaxed text-muted-foreground sm:text-[11px]">
+                    {terms.length > 0 ? terms.join(" · ") : "On eligible items"}
+                  </p>
+                </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   aria-label={`${copiedCode === offer.code ? "Copied" : "Copy"} public coupon code ${offer.code}`}
-                  className="h-7 max-w-[40vw] gap-1.5 px-2 font-mono text-xs"
+                  className="h-11 max-w-[40vw] shrink-0 gap-2 border-dashed border-primary/50 bg-secondary/40 px-3 font-mono text-xs tracking-wider text-foreground hover:border-primary hover:bg-secondary/70 focus-visible:ring-primary"
                   onClick={() => void copyCode(offer.code)}
                 >
                   <span className="truncate">{offer.code}</span>
@@ -61,14 +73,6 @@ const PublicCouponShowcase = () => {
                     ? <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     : <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                 </Button>
-                <span className="whitespace-nowrap text-xs font-medium text-foreground">
-                  {offer.discount_percent}% off eligible items
-                </span>
-                {terms.length > 0 && (
-                  <span className="whitespace-nowrap text-[11px] text-muted-foreground">
-                    {terms.join(" · ")}
-                  </span>
-                )}
               </div>
             );
           })}

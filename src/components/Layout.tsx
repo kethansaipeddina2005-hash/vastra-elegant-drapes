@@ -4,6 +4,8 @@ import Footer from './Footer';
 import MobileBottomNav from './MobileBottomNav';
 import DeferUntilIdle from './DeferUntilIdle';
 import ChatErrorBoundary from './chat/ChatErrorBoundary';
+import PublicCouponShowcase from './PublicCouponShowcase';
+import { useLocation } from 'react-router-dom';
 
 // Chat is a non-critical widget — keep it out of the initial bundle/render.
 const CustomerChat = lazy(() => import('./chat/CustomerChat'));
@@ -13,9 +15,12 @@ interface LayoutProps {
 }
 
 const Layout = ({ children }: LayoutProps) => {
+  const { pathname } = useLocation();
+  const isManagementPage = /^\/(admin|partner|collaborator)(\/|$)/.test(pathname);
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
+      {!isManagementPage && <PublicCouponShowcase />}
       <main className="flex-1 pb-14 lg:pb-0">{children}</main>
       <Footer className="hidden lg:block" />
       <DeferUntilIdle>
