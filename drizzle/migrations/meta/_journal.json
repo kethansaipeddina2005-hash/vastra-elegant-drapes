@@ -204,6 +204,13 @@
       "when": 1797441682456,
       "tag": "0028_guest_safe_coupon_validation",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797443408101,
+      "tag": "0029_admin_permanent_order_deletion",
+      "breakpoints": true
     }
   ]
 }

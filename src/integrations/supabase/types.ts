@@ -1280,6 +1280,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_delete_order: {
+        Args: { _confirmation: string; _order_id: string }
+        Returns: string
+      }
       attach_cart_customer: {
         Args: {
           _cart_token: string

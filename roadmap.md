@@ -1,4 +1,5 @@
 # Marketplace (unified Vastra Luxe fashion platform)
+- [x] Add and verify admin-only permanent order deletion with exact-label confirmation and cascading item removal, using only a disposable test order; stock unchanged and anonymous calls denied
 - [x] Separate unpaid online attempts from placed Admin Orders and dashboard purchase counts; verified as admin without modifying payment or inventory records
 - [x] Fix guest/account coupon validation; desktop/mobile guests and requester account pass real-code checks, with coupon settings and existing orders unchanged
 - [ ] Verify coupon validation with a second registered customer and a configured usage-limited coupon — those test accounts/configurations are not available

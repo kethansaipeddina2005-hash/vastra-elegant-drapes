@@ -12,17 +12,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Loading } from '@/components/ui/loading';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { Eye, RotateCcw, IndianRupee, PackageCheck, CheckCircle2, Search, CalendarIcon, Download, X } from 'lucide-react';
+import { Eye, RotateCcw, IndianRupee, PackageCheck, CheckCircle2, Search, CalendarIcon, Download, X, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { isPlacedAdminOrder } from '@/lib/adminOrderVisibility';
+import { orderDeletionConfirmed } from '@/lib/orderDeletion';
 
 interface Order {
   id: string;
@@ -96,6 +98,9 @@ const AdminOrders = () => {
   const [itemsLoading, setItemsLoading] = useState(false);
   const [savedAddress, setSavedAddress] = useState<SavedAddress | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [deleteOrder, setDeleteOrder] = useState<Order | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPayment, setFilterPayment] = useState<string>('all');
   const [orderView, setOrderView] = useState('placed');
@@ -135,6 +140,37 @@ const AdminOrders = () => {
       toast.error('Failed to load orders');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const requestDelete = (order: Order) => {
+    setDeleteConfirmation('');
+    setDeleteOrder(order);
+  };
+
+  const permanentlyDeleteOrder = async () => {
+    if (!deleteOrder || deleting || !orderDeletionConfirmed(deleteOrder.order_number || deleteOrder.id, deleteConfirmation)) return;
+    setDeleting(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_order', {
+        _order_id: deleteOrder.id,
+        _confirmation: deleteConfirmation.trim(),
+      });
+      if (error) throw error;
+      if (data !== deleteOrder.id) throw new Error('Deletion was not confirmed');
+      setOrders(current => current.filter(order => order.id !== deleteOrder.id));
+      if (selectedOrder?.id === deleteOrder.id) {
+        setIsDialogOpen(false);
+        setSelectedOrder(null);
+        setOrderItems([]);
+      }
+      setDeleteOrder(null);
+      toast.success('Order permanently deleted');
+    } catch (error) {
+      console.error('Error deleting order:', error);
+      toast.error('Could not confirm deletion. Refresh the order list before trying again.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -646,9 +682,13 @@ const AdminOrders = () => {
                           <Button
                             size="sm"
                             variant="outline"
+                            aria-label={`View order ${order.order_number || order.id}`}
                             onClick={() => openOrderDetails(order)}
                           >
                             <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button size="sm" variant="ghost" className="ml-1 text-destructive hover:text-destructive" aria-label={`Delete order ${order.order_number || order.id}`} onClick={() => requestDelete(order)}>
+                            <Trash2 className="h-4 w-4" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -668,6 +708,9 @@ const AdminOrders = () => {
             </DialogHeader>
             {selectedOrder && (
               <div className="space-y-4">
+                <Button variant="destructive" size="sm" onClick={() => requestDelete(selectedOrder)}>
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete Order
+                </Button>
                 <div>
                   <Label>Order ID</Label>
                   <p className="font-mono text-sm break-all select-all">{selectedOrder.id}</p>
@@ -932,6 +975,26 @@ const AdminOrders = () => {
             )}
           </DialogContent>
         </Dialog>
+        <AlertDialog open={Boolean(deleteOrder)} onOpenChange={open => { if (!open && !deleting) setDeleteOrder(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Permanently delete order?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This cannot be undone. The order, its items, and linked partner sales and commission records will be removed from order history and reports. This does not issue a refund or change product stock. Gateway payment records remain with Razorpay.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="delete-order-confirmation">Type {deleteOrder?.order_number || deleteOrder?.id} to confirm</Label>
+              <Input id="delete-order-confirmation" value={deleteConfirmation} onChange={event => setDeleteConfirmation(event.target.value)} disabled={deleting} autoComplete="off" />
+            </div>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Keep Order</AlertDialogCancel>
+              <Button variant="destructive" onClick={permanentlyDeleteOrder} disabled={deleting || !deleteOrder || !orderDeletionConfirmed(deleteOrder.order_number || deleteOrder.id, deleteConfirmation)}>
+                {deleting ? 'Deleting...' : 'Permanently Delete'}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </Layout>
   );
