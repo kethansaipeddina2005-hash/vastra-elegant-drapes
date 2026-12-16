@@ -1,4 +1,5 @@
 # Architecture rules
+- Checkout phone validation removes the Indian country prefix only from twelve-digit numbers, so valid ten-digit mobiles starting with 91 are not rejected.
 - Permanent order removal uses admin_delete_order with a server-side protected-role check and matching order label; cascading records are removed atomically without touching stock or issuing refunds.
 - Admin order lists and purchase counts share isPlacedAdminOrder; unpaid online records are separate payment attempts while paid cancellations/returns and COD remain in purchase history.
 - Show flying-kite decorations only on collections, cart, sarees and dresses in a separate pointer-transparent strip so they cannot obscure shopping controls.

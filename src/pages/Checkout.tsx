@@ -18,6 +18,7 @@ import { toast } from "@/hooks/use-toast";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { validateCartCoupon } from "@/lib/couponValidation";
+import { isValidCheckoutPhone } from "@/lib/checkoutPhone";
 import { useAutoApplyCoupon } from "@/hooks/useAutoApplyCoupon";
 import SEO from "@/components/SEO";
 import { trackBeginCheckout, trackAddPaymentInfo } from "@/lib/analytics";
@@ -280,11 +281,10 @@ const Checkout = () => {
     if (name.length < 2) return "Please enter your full name.";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return "Please enter a valid email address.";
 
-    const digits = phone.replace(/\D/g, "");
-    if (internationalOrder) {
-      if (digits.length < 8 || digits.length > 15) return "Please enter a valid phone number with country code.";
-    } else if (!/^[6-9]\d{9}$/.test(digits.replace(/^91/, ""))) {
-      return "Please enter a valid 10-digit Indian mobile number.";
+    if (!isValidCheckoutPhone(phone, internationalOrder)) {
+      return internationalOrder
+        ? "Please enter a valid phone number with country code."
+        : "Please enter a valid 10-digit Indian mobile number.";
     }
 
     if (address.length < 10) return "Please enter your complete address (house, street, area, city, state).";
