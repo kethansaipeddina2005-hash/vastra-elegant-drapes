@@ -5,6 +5,7 @@ import MobileBottomNav from './MobileBottomNav';
 import DeferUntilIdle from './DeferUntilIdle';
 import ChatErrorBoundary from './chat/ChatErrorBoundary';
 import PublicCouponShowcase from './PublicCouponShowcase';
+import SankrantiFlyingKites from './SankrantiFlyingKites';
 import { useLocation } from 'react-router-dom';
 
 // Chat is a non-critical widget — keep it out of the initial bundle/render.
@@ -21,6 +22,7 @@ const Layout = ({ children }: LayoutProps) => {
     <div className="min-h-screen flex flex-col">
       <Header />
       {!isManagementPage && pathname !== '/' && <PublicCouponShowcase />}
+      {['/collections', '/cart', '/sarees', '/dresses'].includes(pathname) && <SankrantiFlyingKites />}
       <main className="flex-1 pb-14 lg:pb-0">{children}</main>
       <Footer className="hidden lg:block" />
       <DeferUntilIdle>

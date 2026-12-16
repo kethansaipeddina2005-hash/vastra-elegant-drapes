@@ -201,6 +201,8 @@ All colors MUST be HSL.
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sankranti-flying-kite,
+  .sankranti-kite-tail,
   .sankranti-pour-vessel,
   .sankranti-milk-stream,
   .sankranti-pot-steam,
@@ -211,4 +213,27 @@ All colors MUST be HSL.
   .sankranti-sale-arrow {
     animation: none !important;
   }
+}
+
+@keyframes sankranti-kite-flight {
+  0%, 100% { transform: translate3d(0, 2px, 0) rotate(-8deg); }
+  35% { transform: translate3d(22px, -3px, 0) rotate(6deg); }
+  70% { transform: translate3d(9px, 3px, 0) rotate(-3deg); }
+}
+
+@keyframes sankranti-tail-sway {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(5deg); }
+}
+
+.sankranti-flying-kite {
+  animation: sankranti-kite-flight 7s ease-in-out infinite;
+  transform-origin: center 30%;
+}
+
+.sankranti-flying-kite-left { left: 6%; }
+.sankranti-flying-kite-right { right: 8%; animation-delay: -3.5s; }
+.sankranti-kite-tail {
+  animation: sankranti-tail-sway 3s ease-in-out infinite;
+  transform-origin: 45px 55px;
 }
