@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   User,
+  Trash2,
 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +20,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
+import { deleteAbandonedCart } from '@/lib/abandonedCartDeletion';
 import { Loading } from '@/components/ui/loading';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -74,6 +77,25 @@ const AdminAbandonedCarts = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedCart, setSelectedCart] = useState<AbandonedCart | null>(null);
   const [markingCartId, setMarkingCartId] = useState<string | null>(null);
+  const [cartToDelete, setCartToDelete] = useState<AbandonedCart | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    if (!cartToDelete || deleting) return;
+    const id = cartToDelete.id;
+    setDeleting(true);
+    try {
+      await deleteAbandonedCart(id);
+      setCarts(current => current.filter(cart => cart.id !== id));
+      setSelectedCart(current => current?.id === id ? null : current);
+      setCartToDelete(null);
+      toast({ title: 'Cart entry deleted', description: 'Orders and product stock are unchanged.' });
+    } catch (error) {
+      toast({ title: 'Deletion failed', description: error instanceof Error ? error.message : 'Could not delete this cart entry. Please refresh and try again.', variant: 'destructive' });
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     if (!adminLoading && !isAdmin) {
@@ -337,6 +359,9 @@ const AdminAbandonedCarts = () => {
                         </TableCell>
                         <TableCell>
                           <div className="flex justify-end gap-2">
+                            <Button variant="destructive" size="sm" aria-label={`Delete cart ${cart.cart_token}`} onClick={() => setCartToDelete(cart)}>
+                              <Trash2 className="mr-1 h-4 w-4" />Delete
+                            </Button>
                             <Button variant="outline" size="sm" onClick={() => setSelectedCart(cart)}>
                               <Eye className="mr-1 h-4 w-4" />
                               View
@@ -431,11 +456,28 @@ const AdminAbandonedCarts = () => {
                     Mark as Purchased
                   </Button>
                 )}
+                <Button variant="destructive" onClick={() => { setCartToDelete(selectedCart); setSelectedCart(null); }}>
+                  <Trash2 className="mr-2 h-4 w-4" />Delete Entry
+                </Button>
               </div>
             </div>
           )}
         </DialogContent>
       </Dialog>
+      <AlertDialog open={!!cartToDelete} onOpenChange={open => { if (!open && !deleting) setCartToDelete(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete cart entry?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Permanently remove this tracking entry for {cartToDelete?.customer_name || 'Anonymous Visitor'}? This cannot be undone. Orders, payments, product stock and the shopper’s basket will not be changed. An active shopper may create a new tracking entry later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Keep Entry</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={handleDelete}>{deleting ? 'Deleting…' : 'Delete Permanently'}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Layout>
   );
 };

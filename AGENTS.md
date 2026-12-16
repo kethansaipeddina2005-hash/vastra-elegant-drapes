@@ -1,4 +1,5 @@
 # Architecture rules
+- Abandoned-cart deletion is exact-ID scoped, protected by admin-only DELETE RLS, and checks returned rows before removing the entry from the UI; orders and stock remain untouched.
 - Checkout phone validation removes the Indian country prefix only from twelve-digit numbers, so valid ten-digit mobiles starting with 91 are not rejected.
 - Permanent order removal uses admin_delete_order with a server-side protected-role check and matching order label; cascading records are removed atomically without touching stock or issuing refunds.
 - Admin order lists and purchase counts share isPlacedAdminOrder; unpaid online records are separate payment attempts while paid cancellations/returns and COD remain in purchase history.
