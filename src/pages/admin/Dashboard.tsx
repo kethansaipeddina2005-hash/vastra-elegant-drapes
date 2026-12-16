@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Loading } from '@/components/ui/loading';
 import { Package, ShoppingCart, Users, DollarSign, Plus, List, UserCog, Tag, Shield, CreditCard, FolderOpen, Mail, MessageSquare, Image as ImageIcon, ShoppingBag, Truck } from 'lucide-react';
 import { toast } from 'sonner';
+import { isPlacedAdminOrder } from '@/lib/adminOrderVisibility';
 
 
 interface Stats {
@@ -52,14 +53,15 @@ const AdminDashboard = () => {
       ]);
 
       const ordersData = orders.data || [];
-      const deliveredCount = ordersData.filter((o) => o.status === 'delivered').length;
+      const placedOrders = ordersData.filter(isPlacedAdminOrder);
+      const deliveredCount = placedOrders.filter((o) => o.status === 'delivered').length;
       const pendingPaymentsCount = ordersData.filter(
         (o) => o.payment_status === 'pending'
       ).length;
 
       setStats({
         totalProducts: products.count || 0,
-        totalOrders: ordersData.length,
+        totalOrders: placedOrders.length,
         deliveredOrders: deliveredCount,
         pendingPayments: pendingPaymentsCount,
         totalCustomers: profiles.count || 0,

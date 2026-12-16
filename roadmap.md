@@ -1,4 +1,5 @@
 # Marketplace (unified Vastra Luxe fashion platform)
+- [x] Separate unpaid online attempts from placed Admin Orders and dashboard purchase counts; verified as admin without modifying payment or inventory records
 - [x] Fix guest/account coupon validation; desktop/mobile guests and requester account pass real-code checks, with coupon settings and existing orders unchanged
 - [ ] Verify coupon validation with a second registered customer and a configured usage-limited coupon — those test accounts/configurations are not available
 - [x] Add a site-wide Sankranti sale strip, animated homepage banner, and reduced-motion support within the five-credit limit

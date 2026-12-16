@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { format, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
+import { isPlacedAdminOrder } from '@/lib/adminOrderVisibility';
 
 interface Order {
   id: string;
@@ -97,6 +98,7 @@ const AdminOrders = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPayment, setFilterPayment] = useState<string>('all');
+  const [orderView, setOrderView] = useState('placed');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [updating, setUpdating] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -172,7 +174,7 @@ const AdminOrders = () => {
 
   // Filter orders by search query, payment status and date range
   const filteredOrders = useMemo(() => {
-    let result = orders;
+    let result = orders.filter(o => orderView === 'all' || (orderView === 'placed' ? isPlacedAdminOrder(o) : !isPlacedAdminOrder(o)));
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -197,7 +199,7 @@ const AdminOrders = () => {
     }
 
     return result;
-  }, [orders, searchQuery, filterPayment, dateFrom, dateTo]);
+  }, [orders, orderView, searchQuery, filterPayment, dateFrom, dateTo]);
 
   // Group orders by date
   const groupedOrders = useMemo(() => {
@@ -262,10 +264,11 @@ const AdminOrders = () => {
     setDateTo(undefined);
     setFilterStatus('all');
     setFilterPayment('all');
+    setOrderView('placed');
   };
 
   const hasActiveFilters =
-    searchQuery || dateFrom || dateTo || filterStatus !== 'all' || filterPayment !== 'all';
+    searchQuery || dateFrom || dateTo || filterStatus !== 'all' || filterPayment !== 'all' || orderView !== 'placed';
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
     setUpdating(true);
@@ -406,7 +409,7 @@ const AdminOrders = () => {
     return <Badge variant={variants[status] || 'outline'}>{labels[status] || status}</Badge>;
   };
 
-  const returnRequestCount = orders.filter(o => o.status === 'return_requested').length;
+  const returnRequestCount = orders.filter(o => isPlacedAdminOrder(o) && o.status === 'return_requested').length;
 
   if (adminLoading || loading) {
     return (
@@ -426,7 +429,7 @@ const AdminOrders = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-4">
           <div>
             <h1 className="text-4xl font-bold mb-2">Order Management</h1>
-            <p className="text-muted-foreground">View and manage all customer orders</p>
+            <p className="text-muted-foreground">Paid and cash-on-delivery orders appear by default. Unpaid online checkouts are kept separately as payment attempts.</p>
           </div>
           <Button onClick={handleExportExcel} variant="outline" className="gap-2 shrink-0">
             <Download className="h-4 w-4" />
@@ -463,6 +466,17 @@ const AdminOrders = () => {
         <Card className="mb-6">
           <CardContent className="pt-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+              <div>
+                <Label htmlFor="order-view">Show</Label>
+                <Select value={orderView} onValueChange={setOrderView}>
+                  <SelectTrigger id="order-view"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="placed">Placed Orders</SelectItem>
+                    <SelectItem value="attempts">Payment Attempts</SelectItem>
+                    <SelectItem value="all">All Records</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               {/* Search */}
               <div className="sm:col-span-2 lg:col-span-1">
                 <Label htmlFor="search-orders">Search Orders</Label>

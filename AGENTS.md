@@ -1,4 +1,5 @@
 # Architecture rules
+- Admin order lists and purchase counts share isPlacedAdminOrder; unpaid online records are separate payment attempts while paid cancellations/returns and COD remain in purchase history.
 - Show flying-kite decorations only on collections, cart, sarees and dresses in a separate pointer-transparent strip so they cannot obscure shopping controls.
 - Keep Sankranti corner ornaments decorative and pointer-transparent, using token-colored SVG and reduced-motion-aware CSS so sale links and coupons remain usable.
 - Mount homepage coupon offers inside the Sankranti sale banner and other storefront offers below the shared header, excluding management paths; use only the narrow public-offers RPC to protect private codes.
