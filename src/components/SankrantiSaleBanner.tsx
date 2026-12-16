@@ -1,13 +1,14 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import PublicCouponShowcase from "@/components/PublicCouponShowcase";
 
 const SankrantiSaleBanner = () => (
   <section
     aria-labelledby="sankranti-sale-title"
     className="container mx-auto px-4 py-6 md:py-9"
   >
-    <div className="sankranti-sale-banner relative isolate flex min-h-64 items-center overflow-hidden border border-primary/30 bg-muted md:min-h-80">
+    <div className="sankranti-sale-banner relative isolate flex min-h-64 flex-col justify-center overflow-hidden border border-primary/30 bg-muted md:min-h-80">
       <img
         src="/sankranti-sale.jpg"
         alt=""
@@ -36,6 +37,7 @@ const SankrantiSaleBanner = () => (
           </Link>
         </Button>
       </div>
+      <PublicCouponShowcase embedded />
     </div>
   </section>
 );

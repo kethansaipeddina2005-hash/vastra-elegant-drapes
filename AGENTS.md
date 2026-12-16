@@ -1,5 +1,5 @@
 # Architecture rules
-- Mount public coupon offers once below the shared storefront header, excluding management paths; use only the narrow public-offers RPC so private codes remain private.
+- Mount homepage coupon offers inside the Sankranti sale banner and other storefront offers below the shared header, excluding management paths; use only the narrow public-offers RPC to protect private codes.
 - Isolate deferred customer chat inside its own error boundary with explicit reload recovery so a missing deployment chunk cannot blank the storefront or trigger automatic reload loops.
 - Razorpay orders charge immutable server-derived order totals, persist gateway linkage before checkout, and confirm only matching captured INR payments; shared payment policy governs callbacks, webhooks and notification eligibility.
 - Dresses and Sarees share the existing collections component at stable category paths; legacy category queries redirect there to avoid duplicate indexable pages.

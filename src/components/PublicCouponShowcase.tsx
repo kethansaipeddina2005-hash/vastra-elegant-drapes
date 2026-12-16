@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePublicCouponOffers } from "@/hooks/usePublicCouponOffers";
 
-const PublicCouponShowcase = () => {
+const PublicCouponShowcase = ({ embedded = false }: { embedded?: boolean }) => {
   const { data } = usePublicCouponOffers();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -33,8 +33,8 @@ const PublicCouponShowcase = () => {
   if (offers.length === 0) return null;
 
   return (
-    <section aria-label="Public coupon codes" className="border-b border-primary/20 bg-gradient-to-r from-secondary/60 via-background to-secondary/40">
-      <div className="container mx-auto flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:gap-6">
+    <section aria-label="Public coupon codes" className={embedded ? "relative border-t border-primary/20 bg-background/80" : "border-b border-primary/20 bg-gradient-to-r from-secondary/60 via-background to-secondary/40"}>
+      <div className={`${embedded ? "px-5 py-4 md:px-12" : "container mx-auto px-4 py-3"} flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-6`}>
         <div className="flex shrink-0 items-center gap-2 lg:max-w-48">
           <Sparkles className="h-4 w-4 text-foreground/70" aria-hidden="true" />
           <div className="flex items-baseline gap-2 lg:block">

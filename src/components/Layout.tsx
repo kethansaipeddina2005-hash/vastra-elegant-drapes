@@ -20,7 +20,7 @@ const Layout = ({ children }: LayoutProps) => {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      {!isManagementPage && <PublicCouponShowcase />}
+      {!isManagementPage && pathname !== '/' && <PublicCouponShowcase />}
       <main className="flex-1 pb-14 lg:pb-0">{children}</main>
       <Footer className="hidden lg:block" />
       <DeferUntilIdle>
