@@ -17,7 +17,7 @@ import { usePricing } from "@/contexts/PricingContext";
 import { toast } from "@/hooks/use-toast";
 import { Loader2, Lock, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { effectiveCouponPercent } from "@/lib/couponScope";
+import { validateCartCoupon } from "@/lib/couponValidation";
 import { useAutoApplyCoupon } from "@/hooks/useAutoApplyCoupon";
 import SEO from "@/components/SEO";
 import { trackBeginCheckout, trackAddPaymentInfo } from "@/lib/analytics";
@@ -120,10 +120,12 @@ const Checkout = () => {
     savedPromoCode ? `${savedDiscountPercent}% discount applied ✅` : ""
   );
   const [couponLoading, setCouponLoading] = useState(false);
+  const couponRequest = useRef(0);
 
   // Reuse the same draft order across payment retries so we never create duplicates.
   const draftOrderRef = useRef<string | null>(null);
   const draftCountryRef = useRef<string | null>(null);
+  const draftCheckoutKeyRef = useRef<string | null>(null);
   const paymentInfoTracked = useRef(false);
 
   useEffect(() => {
@@ -220,64 +222,32 @@ const Checkout = () => {
       setCouponMessage("Please enter a coupon code");
       return false;
     }
+    const request = ++couponRequest.current;
     setCouponLoading(true);
-    const { data, error } = await supabase
-      .from("coupons")
-      .select("*")
-      .eq("code", code)
-      .eq("is_active", true)
-      .maybeSingle();
+    const result = await validateCartCoupon(code, cart, shippingData.email);
+    if (request !== couponRequest.current) return false;
     setCouponLoading(false);
-
-    if (error || !data) {
-      return clearAppliedCoupon("Invalid coupon code ❌");
-    }
-    if (new Date(data.expiry_date) < new Date()) {
-      return clearAppliedCoupon("Coupon expired ❌");
-    }
-    const minAmount = data.min_amount || 0;
-    if (minAmount > 0 && displayTotal < minAmount) {
-      return clearAppliedCoupon(`Minimum order ₹${minAmount.toLocaleString()} required ❌`);
-    }
-    const minQuantity = Number(data.min_quantity) || 0;
-    const cartQuantity = cart.reduce((quantity, item) => quantity + item.quantity, 0);
-    if (cartQuantity < minQuantity) {
-      return clearAppliedCoupon(`Add at least ${minQuantity} items to use this coupon ❌`);
-    }
-    const limit = (data as any).usage_limit_per_user as number | null;
-    if (limit && limit > 0) {
-      if (!user) {
-        return clearAppliedCoupon("Please sign in to use this coupon ❌");
-      }
-      const { count } = await supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", user.id)
-        .eq("coupon_code", data.code);
-      if ((count ?? 0) >= limit) {
-        return clearAppliedCoupon(
-          limit === 1
-            ? "This coupon is only valid on your first purchase ❌"
-            : `You've already used this coupon ${limit} time(s) ❌`
-        );
-      }
-    }
-    const pct = await effectiveCouponPercent(data as any, cart);
-    if (pct === null) {
-      return clearAppliedCoupon("This coupon doesn't apply to items in your cart ❌");
-    }
-    setPromoCode(code);
-    setDiscountPercent(pct);
-    savePromoCode(code);
-    saveDiscountPercent(pct);
-    setCouponMessage(`Success! ${data.discount_percent}% off${(data as any).partner_id ? " eligible items" : ""} applied ✅`);
+    if (!result.valid) return clearAppliedCoupon(result.message);
+    setPromoCode(result.code);
+    setDiscountPercent(result.discount_percent);
+    savePromoCode(result.code);
+    saveDiscountPercent(result.discount_percent);
+    setCouponMessage(`Success! ${result.configured_percent}% off${result.partner_scoped ? " eligible items" : ""} applied ✅${result.usage_check_pending ? " Enter your email to check the usage limit." : ""}`);
     return true;
   };
+
+  const couponCartKey = cart.map(item => `${item.id}:${item.selectedSize || ""}:${item.quantity}`).join(",");
+  useEffect(() => {
+    if (savedPromoCode) void handleApplyCoupon(savedPromoCode);
+    // Cart, customer identity, or email changes can affect configured eligibility.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [couponCartKey, user?.id, shippingData.email]);
 
   useAutoApplyCoupon({
     cartAmount: displayTotal,
     cartQuantity: cart.reduce((quantity, item) => quantity + item.quantity, 0),
     promoCode,
+    eligibilityKey: `${couponCartKey}:${user?.id || "guest"}:${shippingData.email}`,
     applyCoupon: handleApplyCoupon,
   });
 
@@ -346,6 +316,10 @@ const Checkout = () => {
     if ((!allowOnline && paymentMethod === 'razorpay') || (!allowCod && paymentMethod === 'cod')) {
       toast({ title: 'Payment unavailable', description: 'These products do not share a payment method. Place separate orders.', variant: 'destructive' }); return;
     }
+    if (promoCode.trim() && !(await handleApplyCoupon(promoCode))) {
+      toast({ title: "Check your coupon", description: "Please correct or remove the coupon before paying.", variant: "destructive" });
+      return;
+    }
     setIsProcessing(true);
 
     if (!paymentInfoTracked.current) {
@@ -401,7 +375,8 @@ const Checkout = () => {
 
       // A country change re-prices delivery, so a stale draft must be discarded —
       // its saved total (and any linked payment amount) no longer matches.
-      if (orderId && draftCountryRef.current && draftCountryRef.current !== country) {
+      const checkoutKey = JSON.stringify({ country, cart: couponCartKey, coupon: promoCode.trim().toUpperCase(), email: shippingData.email.trim().toLowerCase(), paymentMethod });
+      if (orderId && draftCheckoutKeyRef.current !== checkoutKey) {
         orderId = null;
         draftOrderRef.current = null;
         try { localStorage.removeItem(GUEST_ORDER_KEY); } catch {}
@@ -434,6 +409,7 @@ const Checkout = () => {
         orderId = result.order_id as string;
         draftOrderRef.current = orderId;
         draftCountryRef.current = country;
+        draftCheckoutKeyRef.current = checkoutKey;
         if (!user) guestToken = (result.guest_token as string) ?? guestToken;
 
         if (!user && guestToken) {
@@ -820,6 +796,8 @@ const Checkout = () => {
                       placeholder="Promo code"
                       value={promoCode}
                       onChange={(e) => {
+                        couponRequest.current += 1;
+                        setCouponLoading(false);
                         const nextCode = e.target.value;
                         setPromoCode(nextCode);
                         if (nextCode.trim().toUpperCase() !== savedPromoCode.toUpperCase()) {

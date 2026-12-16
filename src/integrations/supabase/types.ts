@@ -1464,6 +1464,10 @@ export type Database = {
         Args: { _order_item_id: string; _product_id: number; _user_id: string }
         Returns: boolean
       }
+      validate_cart_coupon: {
+        Args: { _code: string; _customer_email?: string; _items: Json }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "admin" | "user"

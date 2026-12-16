@@ -5,14 +5,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useCart } from "@/contexts/CartContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { usePricing } from "@/contexts/PricingContext";
 import { Minus, Plus, Trash2, Heart } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { effectiveCouponPercent } from "@/lib/couponScope";
+import { validateCartCoupon } from "@/lib/couponValidation";
 import { useDeliveryRates } from "@/hooks/useDeliveryRates";
 import { deliveryCharge } from "@/lib/delivery";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import SEO from "@/components/SEO";
 import { useAutoApplyCoupon } from "@/hooks/useAutoApplyCoupon";
 import { meetsCouponThresholds } from "@/lib/couponEligibility";
@@ -40,6 +40,7 @@ const Cart = () => {
     setPromoCode: savePromoCode,
     setDiscountPercent: saveDiscountPercent
   } = useCart();
+  const { user } = useAuth();
   const { addToWishlist, isInWishlist } = useWishlist();
   const { formatPrice, getDisplayPrice, currencySymbol } = usePricing();
   const { data: deliveryRates } = useDeliveryRates();
@@ -52,6 +53,7 @@ const Cart = () => {
   const [discountPercent, setDiscountPercent] = useState(savedDiscountPercent);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const couponRequest = useRef(0);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<(Product & { selectedSize?: string | null }) | null>(null);
   const handleDeleteClick = (item: Product) => {
@@ -85,91 +87,38 @@ const Cart = () => {
       return false;
     }
 
+    const request = ++couponRequest.current;
     setLoading(true);
-
-    const { data, error } = await supabase
-      .from("coupons")
-      .select("*")
-      .eq("code", codeInput.toUpperCase())
-      .eq("is_active", true)
-      .maybeSingle();
-
+    const result = await validateCartCoupon(codeInput, cart);
+    if (request !== couponRequest.current) return false;
     setLoading(false);
-
-    if (error || !data) {
-      setMessage("Invalid coupon code ❌");
+    if (!result.valid) {
+      setMessage(result.message);
       setDiscountPercent(0);
+      saveDiscountPercent(0);
+      savePromoCode("");
       return false;
     }
-
-    if (new Date(data.expiry_date) < new Date()) {
-      setMessage("Coupon expired ❌");
-      setDiscountPercent(0);
-      return false;
-    }
-
-    // Check minimum order amount
-    const minAmount = data.min_amount || 0;
-    if (minAmount > 0 && cartTotal < minAmount) {
-      setMessage(`Minimum order ₹${minAmount.toLocaleString()} required ❌`);
-      setDiscountPercent(0);
-      return false;
-    }
-
-    const minQuantity = Number(data.min_quantity) || 0;
-    if (cartCount < minQuantity) {
-      setMessage(`Add at least ${minQuantity} items to use this coupon ❌`);
-      setDiscountPercent(0);
-      return false;
-    }
-
-    // Check per-user usage limit
-    const limit = (data as any).usage_limit_per_user as number | null;
-    if (limit && limit > 0) {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData?.user) {
-        setMessage("Please sign in to use this coupon ❌");
-        setDiscountPercent(0);
-        return false;
-      }
-      const { count } = await supabase
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userData.user.id)
-        .eq("coupon_code", data.code);
-      if ((count ?? 0) >= limit) {
-        setMessage(
-          limit === 1
-            ? "This coupon is only valid on your first purchase ❌"
-            : `You've already used this coupon ${limit} time(s) ❌`
-        );
-        setDiscountPercent(0);
-        return false;
-      }
-    }
-
-    const pct = await effectiveCouponPercent(data as any, cart);
-    if (pct === null) {
-      setMessage("This coupon doesn't apply to items in your cart ❌");
-      setDiscountPercent(0);
-      return false;
-    }
-    setPromoCode(codeInput.toUpperCase());
-    setDiscountPercent(pct);
-    saveDiscountPercent(pct);
-    savePromoCode(codeInput.toUpperCase());
-    setMessage(
-      (data as any).partner_id
-        ? `Success! ${data.discount_percent}% off eligible items applied ✅`
-        : `Success! ${data.discount_percent}% off applied ✅`
-    );
+    setPromoCode(result.code);
+    setDiscountPercent(result.discount_percent);
+    saveDiscountPercent(result.discount_percent);
+    savePromoCode(result.code);
+    setMessage(`Success! ${result.configured_percent}% off${result.partner_scoped ? " eligible items" : ""} applied ✅${result.usage_check_pending ? " Usage limit will be checked with your checkout email." : ""}`);
     return true;
   };
+
+  const couponCartKey = cart.map(item => `${item.id}:${item.selectedSize || ""}:${item.quantity}`).join(",");
+  useEffect(() => {
+    if (savedPromoCode) void handleApplyCode(savedPromoCode);
+    // Revalidate persisted coupons when cart eligibility changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [couponCartKey, user?.id]);
 
   const offers = useAutoApplyCoupon({
     cartAmount: displayTotal,
     cartQuantity: cartCount,
     promoCode,
+    eligibilityKey: `${couponCartKey}:${user?.id || "guest"}`,
     applyCoupon: handleApplyCode,
   });
 
@@ -283,7 +232,16 @@ const Cart = () => {
                   <Input
                     placeholder="Enter promo code"
                     value={promoCode}
-                    onChange={(e) => setPromoCode(e.target.value)}
+                    onChange={(e) => {
+                      couponRequest.current += 1;
+                      setLoading(false);
+                      setPromoCode(e.target.value);
+                      if (e.target.value.trim().toUpperCase() !== savedPromoCode.toUpperCase()) {
+                        setDiscountPercent(0);
+                        saveDiscountPercent(0);
+                        savePromoCode("");
+                      }
+                    }}
                   />
                   <Button variant="outline" className="w-full" onClick={() => handleApplyCode()} disabled={loading}>
                     {loading ? "Checking..." : "Apply Code"}

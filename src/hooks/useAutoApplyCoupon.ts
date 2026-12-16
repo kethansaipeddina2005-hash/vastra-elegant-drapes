@@ -6,6 +6,7 @@ interface UseAutoApplyCouponOptions {
   cartAmount: number;
   cartQuantity: number;
   promoCode: string;
+  eligibilityKey?: string;
   applyCoupon: (code: string) => Promise<boolean>;
 }
 
@@ -13,6 +14,7 @@ export function useAutoApplyCoupon({
   cartAmount,
   cartQuantity,
   promoCode,
+  eligibilityKey = "",
   applyCoupon,
 }: UseAutoApplyCouponOptions) {
   const [offers, setOffers] = useState<PublicCouponOffer[]>([]);
@@ -43,7 +45,7 @@ export function useAutoApplyCoupon({
     const candidates = eligibleAutoApplyOffers(offers, cartAmount, cartQuantity);
     if (candidates.length === 0) return;
 
-    const cartKey = `${cartAmount}:${cartQuantity}`;
+    const cartKey = `${cartAmount}:${cartQuantity}:${eligibilityKey}`;
     if (lastAttemptedCart.current === cartKey) return;
     lastAttemptedCart.current = cartKey;
 
@@ -62,7 +64,7 @@ export function useAutoApplyCoupon({
     return () => {
       cancelled = true;
     };
-  }, [cartAmount, cartQuantity, offers, promoCode]);
+  }, [cartAmount, cartQuantity, eligibilityKey, offers, promoCode]);
 
   return offers;
 }
