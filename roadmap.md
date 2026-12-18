@@ -1,4 +1,5 @@
 # Marketplace (unified Vastra Luxe fashion platform)
+- [ ] Verify admin-only storefront live visitor estimates, active cart quantity, placed-order status counts and anonymous access denial.
 - [x] Clear all 35 existing abandoned-cart records; verified cancel/confirmed deletion, reload persistence and anonymous rejection using one disposable entry; deletion safety tests pass
 - [x] Audit official-site mobile product/cart/guest checkout and preview desktop/mobile flow; repair valid Indian mobiles beginning with 91 being rejected; 44 frontend and 11 payment-policy tests pass, without creating or paying for an order
 - [ ] Verify a real captured Razorpay payment and confirm official www hosting receives the checkout repair — requires a real payment and deployment to that separately served domain

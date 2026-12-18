@@ -1228,6 +1228,25 @@ export type Database = {
           },
         ]
       }
+      storefront_presence: {
+        Row: {
+          last_seen: string
+          site: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_seen?: string
+          site: string
+          token: string
+        }
+        Update: {
+          last_seen?: string
+          site?: string
+          token?: string
+        }
+        Relationships: []
+      }
       subscriptions: {
         Row: {
           created_at: string
@@ -1392,6 +1411,7 @@ export type Database = {
           verified_purchase: boolean
         }[]
       }
+      get_storefront_live_activity: { Args: { _site: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1463,6 +1483,10 @@ export type Database = {
       test_payment_inventory_regression: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      touch_storefront_presence: {
+        Args: { _site: string; _token: string }
+        Returns: undefined
       }
       user_can_review_product: {
         Args: { _order_item_id: string; _product_id: number; _user_id: string }
