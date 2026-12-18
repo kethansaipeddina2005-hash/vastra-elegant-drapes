@@ -218,6 +218,13 @@
       "when": 1797576629463,
       "tag": "0030_private_storefront_live_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797576835934,
+      "tag": "0031_live_activity_null_payment_attempts",
+      "breakpoints": true
     }
   ]
 }
